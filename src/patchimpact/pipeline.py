@@ -18,6 +18,7 @@ from .gitops import (
     rev_parse, worktree_root,
 )
 from .github.client import GitHubClient
+from .governance import DecisionLedger, PermissionGate, render_audit
 from .logging import Logger
 from .models import (
     ChangedFile, Plan, RunMetrics, RunRecord, TestCase, classify_path, now_iso,
@@ -42,6 +43,7 @@ class RunOptions:
     pr: int | None = None
     keep_worktrees: bool = False
     out_dir: str | None = None
+    live_optin: bool = False
 
 
 @dataclass
@@ -133,22 +135,51 @@ def execute(cfg: Config, opts: RunOptions, logger: Logger) -> RunOutcome:
     base_wt = add_worktree(repo, base_sha, wt_root / "base", logger)
     head_wt = add_worktree(repo, head_sha, wt_root / "head", logger)
 
+    ledger = DecisionLedger()
+    ledger.record(
+        kind="state", rule="git-worktrees", actor="static", confidence=1.0,
+        inputs={"repo": str(repo), "base": base_sha, "head": head_sha},
+        output={"base_worktree": str(base_wt), "head_worktree": str(head_wt)},
+        evidence=[base_sha, head_sha],
+    )
+
     try:
         return _execute_in_worktrees(
             cfg, opts, logger, run, store, repo, base_wt, head_wt,
-            client, dry_run, started, registry,
+            client, dry_run, started, registry, ledger,
         )
     finally:
+        _write_governance(store, run, ledger, logger)
         if not opts.keep_worktrees:
             remove_worktree(repo, base_wt, logger)
             remove_worktree(repo, head_wt, logger)
+
+
+def _write_governance(store: RunStore, run: RunRecord, ledger: DecisionLedger, logger: Logger) -> None:
+    """Persist the decision graph and its human-readable audit artefact."""
+    try:
+        run.decisions = ledger.records()
+        ledger.flush(store.root / "decisions.jsonl")
+        store.write_text(store.root / "audit.md", render_audit(ledger, run))
+        store.write_run(run)
+    except OSError as exc:  # never let audit writing break the pipeline
+        logger.warn(f"could not write governance artefacts: {exc}")
 
 
 def _execute_in_worktrees(
     cfg: Config, opts: RunOptions, logger: Logger, run: RunRecord, store: RunStore,
     repo: Path, base_wt: Path, head_wt: Path, client: GitHubClient,
     dry_run: bool, started: float, registry: IssueRegistry | None = None,
+    ledger: DecisionLedger | None = None,
 ) -> RunOutcome:
+    ledger = ledger or DecisionLedger()
+    gate = PermissionGate(
+        max_issues=cfg.github.max_issues_per_run,
+        live_optin=opts.live_optin or cfg.github.allow_live_issues,
+        mode=cfg.mode,
+        repo=cfg.github.repo,
+        token_available=bool(cfg.github.token),
+    )
     # ---- analysis ---------------------------------------------------- #
     logger.step("indexing head worktree")
     index = build_index(head_wt, logger)
@@ -161,9 +192,40 @@ def _execute_in_worktrees(
     changed = [_to_changed(entry, index, cfg) for entry in entries]
     relevant = [c for c in changed if not c.ignored]
     logger.info(f"{len(changed)} ملف متغير، {len(relevant)} داخل التحليل")
+    ledger.record(
+        kind="scope", rule="classify_path + analysis.ignore", actor="static", confidence=1.0,
+        inputs={"changed": len(changed), "threshold": cfg.analysis.confidence_threshold},
+        output={
+            "relevant": len(relevant),
+            "ignored_paths": [c.path for c in changed if c.ignored],
+        },
+        evidence=[c.path for c in relevant[:20]],
+    )
 
     impact = analyze_impact(changed, index, graph, cfg)
     selection = select_tests(index, tests, impact, changed, cfg)
+    ledger.record(
+        kind="selection", rule="static-graph+confidence-threshold", actor="static",
+        confidence=round(min([s.priority for s in selection.selected], default=1.0), 3),
+        inputs={
+            "total_tests": len(tests),
+            "max_depth": cfg.analysis.max_depth,
+            "threshold": cfg.analysis.confidence_threshold,
+        },
+        output={
+            "selected": [s.test.id for s in selection.selected],
+            "reduction_pct": round((1 - len(selection.selected) / len(tests)) * 100, 1) if tests else 0.0,
+            "gaps": [g.node_id for g in selection.gaps],
+        },
+        evidence=[e for s in selection.selected[:5] for e in s.evidence[:2]],
+    )
+    if selection.fallback.triggered:
+        ledger.record(
+            kind="fallback", rule=selection.fallback.rule or "safety-fallback", actor="static",
+            confidence=1.0, escalated=True,
+            inputs={"reason": selection.fallback.reason},
+            output={"selected_all": len(selection.selected)},
+        )
 
     plan = Plan(
         run_id=run.run_id, repo=run.repo,
@@ -204,6 +266,12 @@ def _execute_in_worktrees(
     runner = make_runner(cfg, repo, logger, opts.runner_kind)
     available, detail = runner.check_available()
     run.runner = runner.name
+    ledger.record(
+        kind="runner", rule="runner.check_available", actor="static", confidence=1.0,
+        inputs={"requested": opts.runner_kind or cfg.runner.kind},
+        output={"runner": runner.name, "available": available, "detail": detail},
+        escalated=not available,
+    )
     if not available:
         logger.error(f"runner غير متاح: {detail}")
         run.status = "environment"
@@ -224,7 +292,10 @@ def _execute_in_worktrees(
         run.errors.append(str(exc))
         run.finished_at = now_iso()
         draft = build_failure_draft(run, plan, str(exc), str(exc.details.get("output", "")))
-        run.issues = publish_drafts([draft], client, store, logger, registry)
+        allowed, gate_decisions, live = gate.authorize([draft], requested_live=not dry_run)
+        ledger.extend(gate_decisions)
+        client.dry_run = not live
+        run.issues = publish_drafts(allowed, client, store, logger, registry)
         store.write_text(store.report_path, render_report(run))
         store.write_run(run)
         return RunOutcome(run=run, store=store, exit_code=2, notes=["build-failed"])
@@ -256,6 +327,18 @@ def _execute_in_worktrees(
         rerun_batch if cfg.runner.reruns > 0 else None,
         cfg.runner.reruns,
     )
+    ledger.record(
+        kind="classification", rule="base-vs-head+deterministic-reruns", actor="static",
+        confidence=1.0,
+        inputs={"reruns": cfg.runner.reruns, "selected": len(selected)},
+        output={
+            "regression": [r.test_id for r in run.results if r.classification == "regression"],
+            "pre_existing": sum(r.classification == "pre-existing" for r in run.results),
+            "flaky": sum(r.classification == "flaky" for r in run.results),
+            "unverified": [r.test_id for r in run.results if r.classification == "unverified"],
+        },
+        evidence=[r.test_id for r in run.results if r.is_failure],
+    )
 
     # ---- reporting ---------------------------------------------------- #
     degraded = False
@@ -268,8 +351,24 @@ def _execute_in_worktrees(
             degraded = True
         drafts, llm_degraded = build_drafts(run, plan, llm, logger)
         degraded = degraded or llm_degraded
-        run.issues = publish_drafts(drafts, client, store, logger, registry)
+        source = "template" if degraded else "llm"
+        ledger.record(
+            kind="narration", rule="llm-prose-only", actor=source,
+            confidence=(0.7 if source == "llm" else 0.3), escalated=degraded,
+            inputs={"model": cfg.llm.model, "enabled": cfg.llm.enabled},
+            output={"drafts": len(drafts), "source": source},
+            evidence=[d.fingerprint for d in drafts],
+        )
+        allowed, gate_decisions, live = gate.authorize(drafts, requested_live=not dry_run)
+        ledger.extend(gate_decisions)
+        client.dry_run = not live
+        run.issues = publish_drafts(allowed, client, store, logger, registry)
         if opts.pr is not None and client.live:
+            ledger.record(
+                kind="publication", rule="pr-report-comment", actor="rule",
+                confidence=1.0, side_effect="github:comment",
+                inputs={"pr": opts.pr}, output={"report": store.rel(store.report_path)},
+            )
             try:
                 client.comment_on_pr(opts.pr, render_report(run))
             except GitHubError as exc:

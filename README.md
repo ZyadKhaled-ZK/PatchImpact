@@ -54,6 +54,27 @@ confidence is the product along the path. A test runs when
 `Packages/manifest.json`), an `.asmdef`, or a deleted referenced script changes, or
 when the C# parser reports an error. This guarantees no false *exclusion*.
 
+### Governance rails (typed decisions, audit, human control)
+
+Every consequential step is an atomic decision recorded in
+`runs/<run>/decisions.jsonl` and rendered to `runs/<run>/audit.md`:
+
+| Decision kind | Actor | Rule |
+|---|---|---|
+| `state` / `scope` | static | isolated worktrees, path classification + ignore globs |
+| `selection` / `fallback` | static | graph closure × confidence threshold; all-tests fallback |
+| `runner` / `classification` | static | availability check, base-vs-head + deterministic reruns |
+| `narration` | **llm only** | prose for issue bodies only; never scope or selection |
+| `permission` / `publication` | rule | explicit opt-in, mode/repo/token, issue cap, fingerprint dedup |
+
+Each record stores inputs, rule, actor, confidence, evidence, escalation flag and
+side effect (`none` / `dry-run` / `github:create_issue` / `github:comment`).
+`PermissionGate` refuses live publication unless `--live-issues` (or
+`github.allow_live_issues`) is set, `mode=github`, `github.repo` and `GITHUB_TOKEN`
+are present, and caps output at `github.max_issues_per_run` (default 10).
+LLM degradation, build failures, unverified tests, fallbacks and test gaps all set
+`escalated: true` — a human can see exactly which machine judgement needs review.
+
 ---
 
 ## Install
@@ -108,6 +129,8 @@ mode: local                     # local | github
 github:
   repo: owner/name
   dry_run: true                 # false to create real issues
+  allow_live_issues: false      # real writes need --live-issues OR true here
+  max_issues_per_run: 10        # bound side effects per run
 analysis:
   max_depth: 3
   confidence_threshold: 0.5
@@ -129,9 +152,11 @@ llm:
 ```
 
 Run artefacts land in `runs/<timestamp>-<sha>/`: `plan.json`, `plan.md`,
-`graph.json`, `run.json`, `report.md`, `issues/`, `results/`, `logs/run.jsonl`.
-Fingerprints persist in `runs/issue-registry.json` so re-runs never create
-duplicate issues.
+`graph.json`, `run.json`, `report.md`, `decisions.jsonl`, `audit.md`, `issues/`,
+`results/`, `logs/run.jsonl`. Fingerprints persist in `runs/issue-registry.json`
+so re-runs never create duplicate issues.
+
+For the hackathon submission, see [`demo/SUBMISSION.md`](demo/SUBMISSION.md).
 
 ---
 
@@ -166,7 +191,7 @@ Required repository secrets:
 ## Tests
 
 ```bash
-python -m pytest tests -q      # 42 unit + pipeline tests
+python -m pytest tests -q      # 49 unit + pipeline + governance tests
 python demo/scenarios/run_all.py   # 6 demo scenarios (needs dotnet)
 ```
 

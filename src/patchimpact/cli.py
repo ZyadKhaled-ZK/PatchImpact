@@ -116,6 +116,7 @@ def cmd_run(args: argparse.Namespace) -> int:
             plan_only=False, dry_run_issues=dry_run, use_llm=not args.no_llm,
             runner_kind=args.runner, pr=args.pr, out_dir=args.out,
             keep_worktrees=args.keep_worktrees,
+            live_optin=bool(args.live_issues),
         ),
         logger,
     )

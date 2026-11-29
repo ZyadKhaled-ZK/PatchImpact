@@ -10,7 +10,10 @@ github:
   repo: ""                  # owner/name, required for mode=github
   token_env: GITHUB_TOKEN
   labels: ["patchimpact"]
-  dry_run: true             # false => create real issues / comments
+  dry_run: true             # false => allow real issues, but still needs opt-in below
+  # Real side effects need an explicit flag: `--live-issues` (or true here).
+  allow_live_issues: false
+  max_issues_per_run: 10    # bound the side effect even if many tests fail
 
 analysis:
   max_depth: 3

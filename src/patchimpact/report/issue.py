@@ -193,7 +193,7 @@ def build_failure_draft(run: RunRecord, plan: Plan, message: str, output: str) -
     fp = fingerprint("<build>", "build-failure", message, ["compile"], extra=run.head_sha[:10])
     body = f"""{FINGERPRINT_MARKER.format(fp=fp)}
 ## ملخص
-194: الكود على الـ head مش بيتبني، فمفيش أي اختبار اتشغّل. ده مش Regression — دي مشكلة ترجمة
+الكود على الـ head مش بيتبني، فمفيش أي اختبار اتشغّل. ده مش Regression — دي مشكلة ترجمة
 (Compile Error) لازم تتصلح قبل تقييم أي اختبار.
 
 ## التفاصيل

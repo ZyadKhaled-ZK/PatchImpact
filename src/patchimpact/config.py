@@ -20,6 +20,9 @@ class GitHubConfig:
     api_url: str = "https://api.github.com"
     labels: list[str] = field(default_factory=lambda: ["patchimpact"])
     dry_run: bool = True
+    # Real issues require an explicit opt-in even when dry_run is false.
+    allow_live_issues: bool = False
+    max_issues_per_run: int = 10
 
     @property
     def token(self) -> str | None:
@@ -167,6 +170,8 @@ def load_config(path: str | Path | None = None) -> Config:
         api_url=str(_get(gh, "api_url", "https://api.github.com")),
         labels=_as_list(_get(gh, "labels", ["patchimpact"])),
         dry_run=bool(_get(gh, "dry_run", True)),
+        allow_live_issues=bool(_get(gh, "allow_live_issues", False)),
+        max_issues_per_run=max(0, int(_get(gh, "max_issues_per_run", 10))),
     )
 
     an = _get(data, "analysis", {}) or {}

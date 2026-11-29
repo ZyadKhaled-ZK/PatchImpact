@@ -96,9 +96,9 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
           if [ "${{ github.event_name }}" = "pull_request" ]; then
-            python -m patchimpact run --config patchimpact.yml --pr ${{ github.event.number }}
+            python -m patchimpact run --config patchimpact.yml --pr ${{ github.event.number }} --live-issues
           else
-            python -m patchimpact run --config patchimpact.yml
+            python -m patchimpact run --config patchimpact.yml --live-issues
           fi
 
       - name: Upload run artefacts

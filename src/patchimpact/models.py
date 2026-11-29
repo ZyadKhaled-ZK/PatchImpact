@@ -275,6 +275,7 @@ class RunRecord:
     metrics: RunMetrics = field(default_factory=RunMetrics)
     issues: list[dict[str, Any]] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
+    decisions: list[dict[str, Any]] = field(default_factory=list)
 
 
 @dataclass
