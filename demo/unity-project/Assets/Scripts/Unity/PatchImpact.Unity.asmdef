@@ -1,0 +1,17 @@
+{
+    "name": "PatchImpact.Unity",
+    "rootNamespace": "PatchImpact.Unity",
+    "references": [
+        "PatchImpact.Core",
+        "PatchImpact.Gameplay"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

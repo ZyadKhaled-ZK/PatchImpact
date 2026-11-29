@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+runs/
+runs-demo/
+demo-repo/
+tmp/
+demo/scenarios/work/
+demo/unity-project/Library/
+demo/unity-project/Temp/
+demo/unity-project/Logs/
+*.egg-info/
+build/
+dist/
+.env

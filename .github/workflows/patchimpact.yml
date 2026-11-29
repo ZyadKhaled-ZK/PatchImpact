@@ -1,0 +1,124 @@
+name: PatchImpact — affected tests + issues
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  issues: write
+  pull-requests: write
+
+jobs:
+  patch-impact:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install PatchImpact
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+
+      - name: Resolve base/head SHAs
+        id: revs
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            echo "base=${{ github.event.pull_request.base.sha }}" >> "$GITHUB_OUTPUT"
+            echo "head=${{ github.event.pull_request.head.sha }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "base=${{ github.event.before }}" >> "$GITHUB_OUTPUT"
+            echo "head=${{ github.sha }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Write config
+        run: |
+          cat > patchimpact.yml <<'YAML'
+          repo: ${{ github.repository }}
+          base: ${{ steps.revs.outputs.base }}
+          head: ${{ steps.revs.outputs.head }}
+          mode: github
+          github:
+            repo: ${{ github.repository }}
+            dry_run: false
+          analysis:
+            max_depth: 3
+            confidence_threshold: 0.5
+          runner:
+            kind: unity
+            unity_path: /opt/Unity/Editor/Unity
+            platform: EditMode
+          report:
+            language: ar
+            out_dir: runs
+          llm:
+            enabled: true
+            model: gpt-4o-mini
+          YAML
+
+      - name: Cache Unity Library
+        uses: actions/cache@v4
+        with:
+          path: demo/unity-project/Library
+          key: unity-library-${{ runner.os }}-${{ hashFiles('demo/unity-project/Packages/packages-lock.json') }}
+          restore-keys: unity-library-${{ runner.os }}-
+
+      - name: Request Unity license
+        uses: game-ci/unity-request-activation-file@v2
+        id: activation
+        with:
+          unityVersion: 2022.3.22f1
+
+      - name: Activate Unity license
+        uses: game-ci/unity-activate@v2
+        env:
+          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+        with:
+          unityVersion: 2022.3.22f1
+
+      - name: Fetch PR refs (PR events only)
+        if: github.event_name == 'pull_request'
+        run: git fetch origin pull/${{ github.event.number }}/head:pr-head || true
+
+      - name: Run PatchImpact
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+        run: |
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            python -m patchimpact run --config patchimpact.yml --pr ${{ github.event.number }}
+          else
+            python -m patchimpact run --config patchimpact.yml
+          fi
+
+      - name: Upload run artefacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: patchimpact-run
+          path: runs/
+          if-no-files-found: warn
+
+  python-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e .
+          python -m pip install pytest
+      - name: Unit tests
+        run: python -m pytest tests -q

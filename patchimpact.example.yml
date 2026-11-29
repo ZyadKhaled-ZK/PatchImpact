@@ -1,0 +1,71 @@
+# PatchImpact configuration (copy to patchimpact.yml)
+repo: .
+
+# Local mode: git refs. GitHub mode: use `--pr <number>` or set base/head to SHAs.
+base: main
+head: HEAD
+
+mode: local                 # local | github
+github:
+  repo: ""                  # owner/name, required for mode=github
+  token_env: GITHUB_TOKEN
+  labels: ["patchimpact"]
+  dry_run: true             # false => create real issues / comments
+
+analysis:
+  max_depth: 3
+  confidence_threshold: 0.5
+  # Paths matching these globs never influence test selection.
+  ignore:
+    - "**/*.md"
+    - "**/*.txt"
+    - "docs/**"
+    - "Library/**"
+    - "Temp/**"
+    - "Logs/**"
+    - "obj/**"
+    - "Build/**"
+    - ".github/**"
+    - "**/*.png"
+    - "**/*.jpg"
+    - "**/*.psd"
+  # Treat these as "global" changes that force a full test run.
+  global_paths:
+    - "ProjectSettings/**"
+    - "Packages/manifest.json"
+    - "Packages/packages-lock.json"
+
+selection:
+  naming_convention: true
+  coverage_map: null        # optional JSON: {"Test.Name": ["Assets/Scripts/Foo.cs"]}
+
+runner:
+  kind: auto                # auto | unity | shim
+  unity_path: ""            # e.g. C:/Program Files/Unity/Hub/Editor/2022.3.62f1/Editor/Unity.exe
+  platform: EditMode        # EditMode | PlayMode
+  timeout_s: 900
+  reruns: 2
+  shim:
+    harness_dir: demo/harness
+    source_globs:
+      - "Assets/Scripts/Core/**/*.cs"
+      - "Assets/Scripts/Gameplay/**/*.cs"
+      - "Assets/Tests/EditMode/**/*.cs"
+    dotnet: dotnet
+    target_framework: auto
+
+report:
+  language: ar              # ar | en
+  out_dir: runs
+
+llm:
+  enabled: true
+  provider: openai
+  base_url: https://api.openai.com/v1
+  model: gpt-4o-mini
+  token_env: OPENAI_API_KEY
+  max_retries: 3
+  timeout_s: 60
+  # If the model fails, the issue is still opened with a template summary
+  # and labelled `needs-summary` (run status becomes `degraded`).
+  fallback_label: needs-summary
