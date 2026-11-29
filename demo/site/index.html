@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PatchImpact — Interactive Demo</title>
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">PI</div>
+      <div class="brand-text">
+        <strong>PatchImpact</strong>
+        <span>dependable test selection for Unity</span>
+      </div>
+    </div>
+    <nav class="tabs" id="tabs" aria-label="Demo sections">
+      <button data-view="overview" class="active">Overview</button>
+      <button data-view="flow">Decision flow</button>
+      <button data-view="graph">Impact graph</button>
+      <button data-view="plan">Test plan</button>
+      <button data-view="decisions">Audit ledger</button>
+      <button data-view="issues">Issues</button>
+      <button data-view="scenarios">Scenarios</button>
+    </nav>
+    <a class="repo-link" href="https://github.com/ZyadKhaled-ZK/PatchImpact" target="_blank" rel="noopener">GitHub <span>↗</span></a>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div class="hero-copy">
+        <span class="eyebrow">Live from <code>runs-demo/*.json</code> · no backend</span>
+        <h1>From a messy diff to an <em>accountable action</em>.</h1>
+        <p>PatchImpact reads a Unity commit, decides which tests can possibly be affected, runs base vs head, classifies every failure, and opens a GitHub issue — with every decision written down.</p>
+        <div class="hero-note"><span class="pulse"></span> Static analysis decides. The LLM only writes prose.</div>
+      </div>
+      <div class="hero-stats" id="heroStats"></div>
+    </section>
+
+    <section class="scenario-strip" id="scenarioStrip" aria-label="Demo scenarios"></section>
+
+    <section class="view active" id="view-overview">
+      <div class="panel">
+        <div class="panel-head">
+          <div>
+            <span class="eyebrow">Selected scenario</span>
+            <h2 id="ovTitle">—</h2>
+            <p id="ovDesc" class="muted"></p>
+          </div>
+          <div class="head-actions"><span id="ovStatus" class="badge"></span><span id="ovKicker" class="tag"></span></div>
+        </div>
+        <div class="question" id="ovQuestion"></div>
+        <div class="kpis" id="ovKpis"></div>
+        <div class="two-col">
+          <div class="subcard">
+            <h3>Changed files <span class="count" id="ovChangedCount"></span></h3>
+            <div id="ovChanged" class="file-list"></div>
+          </div>
+          <div class="subcard">
+            <h3>Decision pulse</h3>
+            <div id="ovPulse" class="pulse-list"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view" id="view-flow">
+      <div class="panel">
+        <div class="panel-head">
+          <div><span class="eyebrow">The system, not a chatbot</span><h2>Six bounded stages</h2>
+          <p class="muted">Click a stage to see the exact decisions it produced for this run.</p></div>
+        </div>
+        <div class="flow" id="flowStages"></div>
+        <div class="flow-detail" id="flowDetail"></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-graph">
+      <div class="panel">
+        <div class="panel-head">
+          <div><span class="eyebrow">Script ↔ GUID ↔ Prefab/Scene</span><h2>Impact graph</h2>
+          <p class="muted">Highlighted nodes are in this scenario's impact closure. Click any node for provenance.</p></div>
+          <div class="head-actions">
+            <label class="switch"><input type="checkbox" id="graphHighlight" checked> Highlight impacted</label>
+            <span class="tag" id="graphCounts"></span>
+          </div>
+        </div>
+        <div class="graph-layout">
+          <div class="graph-canvas"><svg id="graphSvg" viewBox="0 0 1140 640" preserveAspectRatio="xMidYMid meet"></svg></div>
+          <aside class="node-detail" id="nodeDetail"><p class="muted">Select a node to inspect it.</p></aside>
+        </div>
+        <div class="legend" id="graphLegend"></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-plan">
+      <div class="panel">
+        <div class="panel-head">
+          <div><span class="eyebrow">Explainable selection</span><h2>Test plan</h2>
+          <p class="muted">Every selected test has evidence. Every excluded test has a reason.</p></div>
+          <div class="head-actions"><input id="planSearch" class="search" placeholder="Search tests…" aria-label="Search tests"></div>
+        </div>
+        <div class="chips" id="planFilters">
+          <button data-filter="selected" class="active">Selected</button>
+          <button data-filter="excluded">Excluded</button>
+          <button data-filter="gaps">Test gaps</button>
+        </div>
+        <div id="planContent" class="plan-content"></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-decisions">
+      <div class="panel">
+        <div class="panel-head">
+          <div><span class="eyebrow">audit.md / decisions.jsonl</span><h2>Decision ledger</h2>
+          <p class="muted">Inputs, rule, actor, confidence, evidence, escalation and side effect — for every consequential step.</p></div>
+          <div class="head-actions"><span class="tag" id="decisionSummary"></span></div>
+        </div>
+        <div class="chips" id="decisionFilters">
+          <button data-filter="all" class="active">All</button>
+          <button data-filter="escalated">Escalated</button>
+          <button data-filter="static">Static</button>
+          <button data-filter="llm">LLM</button>
+          <button data-filter="rule">Rule</button>
+        </div>
+        <div class="table-wrap"><table class="ledger" id="ledgerTable"></table></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-issues">
+      <div class="panel">
+        <div class="panel-head">
+          <div><span class="eyebrow">Permission-gated side effects</span><h2>Generated issues</h2>
+          <p class="muted">Drafts are written to disk first. Real creation needs <code>--live-issues</code>, a token and a repo.</p></div>
+          <div class="head-actions"><span class="tag" id="issueCount"></span></div>
+        </div>
+        <div id="issueList" class="issue-grid"></div>
+      </div>
+    </section>
+
+    <section class="view" id="view-scenarios">
+      <div class="panel">
+        <div class="panel-head">
+          <div><span class="eyebrow">Acceptance evidence</span><h2>All six demo scenarios</h2>
+          <p class="muted">Real runs from the bundled Unity project. Select one to load it everywhere.</p></div>
+        </div>
+        <div class="scenario-grid" id="scenarioGrid"></div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <span>PatchImpact MVP · FR-1…FR-37 · generated from real run artefacts</span>
+    <span>Static graph → typed decisions → governed action</span>
+  </footer>
+</div>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

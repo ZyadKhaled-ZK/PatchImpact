@@ -158,6 +158,7 @@ so re-runs never create duplicate issues.
 
 For the hackathon submission, see [`demo/SUBMISSION.md`](demo/SUBMISSION.md).
 For a one-page on-screen runbook, open [`demo/RUNBOOK.html`](demo/RUNBOOK.html).
+For the interactive English-language website that visualises real run data in the browser, open [`demo/site/index.html`](demo/site/index.html).
 
 ---
 

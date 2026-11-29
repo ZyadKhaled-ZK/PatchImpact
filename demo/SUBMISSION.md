@@ -1,6 +1,7 @@
 # PatchImpact — حزمة تقديم الهاكاثون
 
 > صفحة واحدة جاهزة تفتح قدامك أثناء التنفيذ: [`demo/RUNBOOK.html`](RUNBOOK.html)
+> موقع ديمو تفاعلي بالإنجليزي يعرض كل النتائج من المتصفح: [`demo/site/index.html`](site/index.html)
 
 **Track:** `05 — Agent infrastructure` (أساسي) · `04 — Community & operations` (ثانوي)
 **الفريق:** The Hideout · **Repo:** https://github.com/ZyadKhaled-ZK/PatchImpact
