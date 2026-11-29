@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PatchImpact — تشغيل الديمو</title>
+<style>
+  :root { --bg:#0e1116; --card:#171c24; --line:#2b3442; --ink:#e8edf4; --mut:#9aa8b8;
+          --ok:#5ad18a; --warn:#ffcc66; --acc:#7aa2ff; }
+  * { box-sizing:border-box }
+  body { margin:0; background:var(--bg); color:var(--ink);
+         font:16px/1.7 "Segoe UI", Tahoma, Arial, sans-serif; padding:24px; }
+  .wrap { max-width:1000px; margin:0 auto }
+  h1 { margin:0 0 4px; font-size:28px }
+  h2 { font-size:19px; margin:26px 0 10px; color:var(--acc) }
+  .sub { color:var(--mut); margin-bottom:18px }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px;
+          padding:16px 18px; margin:10px 0 }
+  .step { display:grid; grid-template-columns:34px 1fr; gap:12px; align-items:start }
+  .num { width:30px; height:30px; border-radius:50%; background:var(--acc); color:#08101f;
+         display:grid; place-items:center; font-weight:800 }
+  code, pre { font-family:Consolas, "Cascadia Code", monospace; direction:ltr; text-align:left }
+  pre { background:#0a0d12; border:1px solid var(--line); border-radius:8px;
+        padding:12px 14px; margin:8px 0 0; overflow:auto; color:#d6e4ff; font-size:14px }
+  label { display:flex; gap:8px; align-items:center; cursor:pointer; margin:4px 0 }
+  input[type=checkbox] { width:17px; height:17px; accent-color:var(--ok) }
+  table { width:100%; border-collapse:collapse; font-size:14px }
+  th, td { border-bottom:1px solid var(--line); padding:7px 8px; text-align:right }
+  th { color:var(--mut); font-weight:600 }
+  .tag { display:inline-block; padding:1px 8px; border-radius:20px; font-size:12px;
+         border:1px solid var(--line); color:var(--mut) }
+  .ok { color:var(--ok) } .warn { color:var(--warn) }
+  .grid { display:grid; grid-template-columns:1fr 1fr; gap:10px }
+  @media (max-width:760px){ .grid{grid-template-columns:1fr} }
+  .mini { color:var(--mut); font-size:13px }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>PatchImpact — تشغيل الديمو</h1>
+  <div class="sub">صفحة واحدة تفتح قدامك أثناء التنفيذ · من مجلد <code>C:\Users\Zyad\PatchImpact</code></div>
+
+  <div class="card">
+    <h2 style="margin-top:0">قبل ما تبدأ <span class="tag">متطلبات</span></h2>
+    <label><input type="checkbox"> عندك <code>dotnet</code> — جرّب: <code>dotnet --version</code></label>
+    <label><input type="checkbox"> عندك <code>git</code> — جرّب: <code>git --version</code></label>
+    <label><input type="checkbox"> الـ venv موجود: <code>.venv\Scripts\python.exe</code></label>
+    <div class="mini">Unity وترخيص مش مطلوبين — الديمو بيستخدم الـ shim.</div>
+  </div>
+
+  <h2>الخطوات بالترتيب</h2>
+
+  <div class="card step"><div class="num">1</div><div>
+    <b>افتح المجلد</b>
+    <pre>cd C:\Users\Zyad\PatchImpact</pre>
+  </div></div>
+
+  <div class="card step"><div class="num">2</div><div>
+    <b>ولّد الـ GUIDs الثابتة</b> <span class="tag">مرة واحدة تكفي</span>
+    <pre>.\.venv\Scripts\python.exe demo\gen_meta.py</pre>
+  </div></div>
+
+  <div class="card step"><div class="num">3</div><div>
+    <b>شغّل كل السيناريوهات S1–S6</b>
+    <pre>.\.venv\Scripts\python.exe demo\scenarios\run_all.py</pre>
+    <div class="mini">أو سيناريو واحد: <code>... run_all.py S1</code> · ولو عايز worktrees للفحص: <code>... run_all.py S1 --keep</code></div>
+  </div></div>
+
+  <div class="card step"><div class="num">4</div><div>
+    <b>اختبارات الوحدة (اختياري)</b>
+    <pre>.\.venv\Scripts\python.exe -m pytest tests -q</pre>
+  </div></div>
+
+  <h2>اللي المفروض تشوفه على الشاشة</h2>
+  <div class="grid">
+    <div class="card">
+      <div class="ok">✔ ALL PASSED</div>
+      <div class="mini">في آخر تشغيل السيناريوهات</div>
+    </div>
+    <div class="card">
+      <div class="ok">✔ 49 passed</div>
+      <div class="mini">نتيجة الـ pytest</div>
+    </div>
+    <div class="card">
+      <div class="ok">✔ regressions=2 reduction=74.1%</div>
+      <div class="mini">S1 تحديداً</div>
+    </div>
+    <div class="card">
+      <div class="warn">! LLM مش متاح ... template + needs-summary</div>
+      <div class="mini">طبيعي جداً — الديمو شغّال بدون مفتاح</div>
+    </div>
+  </div>
+
+  <h2>فين النتائج؟</h2>
+  <div class="card">
+    <table>
+      <tr><th>الملف</th><th>إيه فيه</th></tr>
+      <tr><td><code>demo/REPORT.md</code></td><td>ملخص كل السيناريوهات + متوسط التقليل 70.4%</td></tr>
+      <tr><td><code>runs-demo/&lt;run-id&gt;/plan.md</code></td><td>الاختبارات المختارة وليه الباقي مستبعد</td></tr>
+      <tr><td><code>runs-demo/&lt;run-id&gt;/audit.md</code></td><td>سجل القرارات بصيغة بشرية</td></tr>
+      <tr><td><code>runs-demo/&lt;run-id&gt;/decisions.jsonl</code></td><td>نفس القرارات JSON لكل سطر</td></tr>
+      <tr><td><code>runs-demo/&lt;run-id&gt;/issues/</code></td><td>مسودات الـ Issues بالعربية</td></tr>
+      <tr><td><code>runs-demo/issue-registry.json</code></td><td>البصمات — عشان ما تتعملش Issues مكررة</td></tr>
+    </table>
+  </div>
+
+  <h2>ترتيب الديمو المصوّر (3 دقائق)</h2>
+  <div class="card">
+    <table>
+      <tr><th>الوقت</th><th>اعمل إيه</th><th>قول إيه</th></tr>
+      <tr><td>0:00–0:25</td><td>افتح <code>demo/REPORT.md</code></td><td>27 اختبار، 6 سيناريوهات، 70.4% تقليل</td></tr>
+      <tr><td>0:25–1:00</td><td>شغّل <code>run_all.py S1</code></td><td>7 اختبارات بس → انحداران → Issue عربي</td></tr>
+      <tr><td>1:00–1:35</td><td>افتح <code>plan.md</code> و <code>graph.json</code></td><td>كل اختبار له دليل مسار، مش مزاج</td></tr>
+      <tr><td>1:35–2:10</td><td>افتح <code>audit.md</code></td><td>8 قرارات، الـ LLM ظهر مرة واحدة بس</td></tr>
+      <tr><td>2:10–2:40</td><td>شغّل <code>S2</code></td><td>prefab بس… GUID وصل للسكريبت</td></tr>
+      <tr><td>2:40–3:00</td><td>أعد <code>S1</code></td><td>نفس البصمة → deduplicated-local</td></tr>
+    </table>
+  </div>
+
+  <h2>لو حصل مشكلة</h2>
+  <div class="card mini">
+    <div>• <code>python</code> مش معروف → استخدم المسار الكامل <code>.\.venv\Scripts\python.exe</code>.</div>
+    <div>• <code>dotnet</code> مش موجود → ثبّت .NET SDK 8+ أو شغّل الديمو على جهاز فيه dotnet.</div>
+    <div>• مفيش OPENAI_API_KEY → طبيعي، الـ pipeline يكمّل بالقالب والوسم <code>needs-summary</code>.</div>
+    <div>• عايز تبدأ من جديد → احذف <code>demo-repo</code> و <code>runs-demo</code> وأعد الخطوة 2.</div>
+  </div>
+</div>
+</body>
+</html>

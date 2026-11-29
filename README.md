@@ -157,6 +157,7 @@ Run artefacts land in `runs/<timestamp>-<sha>/`: `plan.json`, `plan.md`,
 so re-runs never create duplicate issues.
 
 For the hackathon submission, see [`demo/SUBMISSION.md`](demo/SUBMISSION.md).
+For a one-page on-screen runbook, open [`demo/RUNBOOK.html`](demo/RUNBOOK.html).
 
 ---
 
