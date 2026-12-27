@@ -1,124 +1,77 @@
-name: PatchImpact — affected tests + issues
+name: CI
 
 on:
   pull_request:
     branches: [main]
   push:
     branches: [main]
+  workflow_dispatch:
 
 permissions:
   contents: read
-  issues: write
-  pull-requests: write
 
 jobs:
-  patch-impact:
+  python-tests:
+    name: Python tests (49)
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repo
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: pyproject.toml
+
+      - name: Install PatchImpact + dev extras
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e ".[dev]"
+
+      - name: Run pytest
+        run: python -m pytest tests -q
+
+  demo-scenarios:
+    name: Demo scenarios S1–S6 (dotnet shim)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
         uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Setup Python
+      - name: Set up Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
 
       - name: Install PatchImpact
         run: |
           python -m pip install --upgrade pip
           python -m pip install -e .
 
-      - name: Resolve base/head SHAs
-        id: revs
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            echo "base=${{ github.event.pull_request.base.sha }}" >> "$GITHUB_OUTPUT"
-            echo "head=${{ github.event.pull_request.head.sha }}" >> "$GITHUB_OUTPUT"
-          else
-            echo "base=${{ github.event.before }}" >> "$GITHUB_OUTPUT"
-            echo "head=${{ github.sha }}" >> "$GITHUB_OUTPUT"
-          fi
+      - name: Run all six scenarios end to end
+        run: python demo/scenarios/run_all.py
 
-      - name: Write config
-        run: |
-          cat > patchimpact.yml <<'YAML'
-          repo: ${{ github.repository }}
-          base: ${{ steps.revs.outputs.base }}
-          head: ${{ steps.revs.outputs.head }}
-          mode: github
-          github:
-            repo: ${{ github.repository }}
-            dry_run: false
-          analysis:
-            max_depth: 3
-            confidence_threshold: 0.5
-          runner:
-            kind: unity
-            unity_path: /opt/Unity/Editor/Unity
-            platform: EditMode
-          report:
-            language: ar
-            out_dir: runs
-          llm:
-            enabled: true
-            model: gpt-4o-mini
-          YAML
+      - name: Report must be reproducible
+        run: git diff --exit-code -- demo/REPORT.md
 
-      - name: Cache Unity Library
-        uses: actions/cache@v4
-        with:
-          path: demo/unity-project/Library
-          key: unity-library-${{ runner.os }}-${{ hashFiles('demo/unity-project/Packages/packages-lock.json') }}
-          restore-keys: unity-library-${{ runner.os }}-
-
-      - name: Request Unity license
-        uses: game-ci/unity-request-activation-file@v2
-        id: activation
-        with:
-          unityVersion: 2022.3.22f1
-
-      - name: Activate Unity license
-        uses: game-ci/unity-activate@v2
-        env:
-          UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
-        with:
-          unityVersion: 2022.3.22f1
-
-      - name: Fetch PR refs (PR events only)
-        if: github.event_name == 'pull_request'
-        run: git fetch origin pull/${{ github.event.number }}/head:pr-head || true
-
-      - name: Run PatchImpact
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
-        run: |
-          if [ "${{ github.event_name }}" = "pull_request" ]; then
-            python -m patchimpact run --config patchimpact.yml --pr ${{ github.event.number }} --live-issues
-          else
-            python -m patchimpact run --config patchimpact.yml --live-issues
-          fi
-
-      - name: Upload run artefacts
+      - name: Upload demo report
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: patchimpact-run
-          path: runs/
+          name: demo-report
+          path: demo/REPORT.md
           if-no-files-found: warn
 
-  python-tests:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.12'
-      - run: |
-          python -m pip install --upgrade pip
-          python -m pip install -e .
-          python -m pip install pytest
-      - name: Unit tests
-        run: python -m pytest tests -q
+  # The licensed Unity lane lives in unity-full.yml and stays skipped until
+  # UNITY_LICENSE / UNITY_EMAIL / UNITY_PASSWORD repository secrets exist.
+  # Without them, the two jobs above still prove the whole pipeline end to end
+  # through the dotnet shim runner (no Unity licence required).

@@ -2,7 +2,7 @@
   --bg:#080b11; --bg2:#0d1119; --card:rgba(23,29,41,.86); --line:#263145;
   --ink:#eaf0fa; --mut:#93a2b8; --dim:#63738b;
   --blue:#7aa2ff; --cyan:#5ed6d0; --green:#61d99a; --amber:#ffc866;
-  --red:#ff7b87; --violet:#b79bff; --slate:#8fa3bb;
+  --red:#ff7b87; --rose:#f08fb0; --slate:#8fa3bb;
   --accent:var(--blue); --radius:16px;
   --shadow:0 18px 50px rgba(0,0,0,.35);
 }
@@ -26,8 +26,7 @@ button,input{font:inherit}
   backdrop-filter:blur(14px);border-bottom:1px solid rgba(255,255,255,.05)}
 .brand{display:flex;align-items:center;gap:11px;min-width:230px}
 .logo{width:38px;height:38px;border-radius:11px;display:grid;place-items:center;font-weight:800;
-  font-size:14px;letter-spacing:.5px;color:#07101f;background:linear-gradient(135deg,var(--blue),var(--cyan));
-  box-shadow:0 0 22px rgba(122,162,255,.35)}
+  font-size:14px;letter-spacing:.5px;color:#07101f;background:var(--blue)}
 .brand-text{display:flex;flex-direction:column;line-height:1.25}
 .brand-text strong{font-size:16px;letter-spacing:.2px}
 .brand-text span{font-size:11px;color:var(--mut)}
@@ -46,16 +45,13 @@ button,input{font:inherit}
 /* hero */
 .hero{display:grid;grid-template-columns:1.35fr .85fr;gap:28px;align-items:center;margin:8px 0 22px}
 .hero-copy h1{font-size:clamp(28px,3.5vw,44px);line-height:1.12;margin:10px 0 12px;letter-spacing:-.8px}
-.hero-copy h1 em{font-style:normal;background:linear-gradient(90deg,var(--blue),var(--cyan));
-  -webkit-background-clip:text;background-clip:text;color:transparent}
+.hero-copy h1 em{font-style:normal;color:var(--cyan)}
 .hero-copy p{color:var(--mut);max-width:720px;margin:0 0 16px;font-size:15px}
 .eyebrow{display:block;text-transform:uppercase;letter-spacing:1.6px;font-size:10px;
   font-weight:700;color:var(--blue);margin-bottom:6px}
 .hero-note{display:inline-flex;align-items:center;gap:9px;font-size:12px;color:var(--mut);
   border:1px solid var(--line);padding:7px 12px;border-radius:30px;background:rgba(255,255,255,.02)}
-.pulse{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 5px rgba(97,217,154,.12);
-  animation:blink 2.2s infinite}
-@keyframes blink{50%{box-shadow:0 0 0 9px rgba(97,217,154,0)}}
+.pulse{width:8px;height:8px;border-radius:50%;background:var(--green)}
 .hero-stats{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .stat{border:1px solid var(--line);border-radius:14px;padding:15px 16px;background:var(--card)}
 .stat b{display:block;font-size:27px;line-height:1.1;letter-spacing:-.5px}
@@ -75,7 +71,7 @@ button,input{font:inherit}
 .scenario-strip .stitle{font-size:12px;white-space:nowrap}
 .dot{width:7px;height:7px;border-radius:50%;background:var(--slate)}
 .dot.red{background:var(--red)}.dot.amber{background:var(--amber)}.dot.green{background:var(--green)}
-.dot.violet{background:var(--violet)}.dot.cyan{background:var(--cyan)}
+.dot.violet{background:var(--rose)}.dot.cyan{background:var(--cyan)}
 
 /* views + panels */
 .view{display:none;animation:fade .28s ease}
@@ -121,7 +117,7 @@ button,input{font:inherit}
 .stage{position:relative;border:1px solid var(--line);border-radius:13px;padding:14px 12px;cursor:pointer;
   background:rgba(0,0,0,.18);transition:.2s;min-height:112px}
 .stage:hover{transform:translateY(-3px);border-color:var(--accent)}
-.stage.active{border-color:var(--accent);background:linear-gradient(145deg,rgba(122,162,255,.15),transparent)}
+.stage.active{border-color:var(--accent);background:rgba(122,162,255,.12)}
 .stage .num{font-size:10px;color:var(--accent);letter-spacing:1px;font-weight:800}
 .stage h4{margin:7px 0 5px;font-size:13px}
 .stage p{margin:0;font-size:11px;color:var(--mut);line-height:1.45}
@@ -138,17 +134,25 @@ button,input{font:inherit}
 /* graph */
 .graph-layout{display:grid;grid-template-columns:1fr 260px;gap:14px}
 .graph-canvas{border:1px solid var(--line);border-radius:13px;background:#0a0e15;overflow:auto;max-height:640px}
-#graphSvg{width:100%;height:640px;display:block}
+#graphSvg{width:100%;height:auto;display:block}
+.colhead{font-family:Consolas,"Cascadia Code",monospace;font-size:10px;letter-spacing:1.3px;fill:#7f90a8;font-weight:700}
 .node{cursor:pointer;transition:opacity .2s}
-.node rect{stroke-width:1.2}
-.node text{font-size:11px;fill:#dce6f6;pointer-events:none}
-.node.sub text{font-size:9px;fill:#8595ab}
-.node.dim{opacity:.16}
-.node.hit rect{stroke:#fff;stroke-width:2}
-.edge{stroke:#5c6c85;stroke-width:1;opacity:.28}
-.edge.hot{stroke:var(--amber);stroke-width:1.7;opacity:.8}
+.node .body{stroke-width:1.3;transition:fill-opacity .2s}
+.node .dot{pointer-events:none}
+.node text{font-family:Consolas,"Cascadia Code",monospace;font-size:12px;fill:#e2eaf7;pointer-events:none}
+.node:hover .body,.node:focus-visible .body{fill-opacity:.34;stroke-width:1.8}
+.node:focus{outline:none}
+.node:focus-visible .body{stroke:#fff;stroke-width:2.2}
+.node.dim{opacity:.22}
+.node.hit .body{stroke-width:2;fill-opacity:.3}
+.node.selected .body{stroke:#fff;stroke-width:2.4;fill-opacity:.4}
+.edge{fill:none;stroke:#7d8ea8;stroke-width:1.05;opacity:.26;stroke-linecap:round;stroke-linejoin:round}
+.edge.weak{stroke-dasharray:2 4;opacity:.2}
+.edge.hot{stroke:var(--amber);stroke-width:1.8;opacity:.9}
+.edge.hot.weak{stroke-width:1.3;opacity:.55}
 .edge.dim{opacity:.05}
-.node-detail{border:1px solid var(--line);border-radius:13px;padding:16px;background:rgba(0,0,0,.22);font-size:12px}
+.node-detail{border:1px solid var(--line);border-radius:13px;padding:16px;background:rgba(0,0,0,.22);font-size:12px;overflow-wrap:anywhere;min-width:0}
+.node-detail p{margin:10px 0 0;line-height:1.55}
 .node-detail h3{margin:0 0 10px;font-size:14px;word-break:break-word}
 .node-detail .kv{display:grid;grid-template-columns:70px 1fr;gap:7px;margin:6px 0}
 .node-detail .kv span{color:var(--mut)}
@@ -230,6 +234,17 @@ button,input{font:inherit}
 
 footer{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--dim);
   font-size:11px;border-top:1px solid var(--line);padding:18px 4px 0;margin-top:26px}
+
+/* keyboard focus */
+button:focus-visible,.repo-link:focus-visible,.search:focus-visible,.scard:focus-visible,
+.test-card:focus-visible,.stage:focus-visible,summary:focus-visible,.switch input:focus-visible{
+  outline:2px solid var(--cyan);outline-offset:2px}
+.ledger tr.clickable:focus-visible{outline:2px solid var(--cyan);outline-offset:-2px}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  *,*:before,*:after{animation-duration:.001ms!important;animation-iteration-count:1!important;transition-duration:.001ms!important}
+  .scard:hover,.stage:hover,.scenario-strip button:hover{transform:none}
+}
 
 @media(max-width:1050px){
   .hero{grid-template-columns:1fr}.flow{grid-template-columns:repeat(3,1fr)}

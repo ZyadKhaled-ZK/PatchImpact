@@ -20,8 +20,10 @@ ROOT = Path(__file__).resolve().parents[2]
 RUNS = ROOT / "runs-demo"
 OUT = Path(__file__).resolve().parent / "data.js"
 
+# Keyed by the first 7 chars of each scenario's head commit in demo-repo.
+# run_all.py pins commit dates (COMMIT_EPOCH), so these SHAs are stable.
 SCENARIOS = {
-    "8056a50": {
+    "957062b": {
         "id": "S1",
         "title": "Damage formula regression",
         "kicker": "Real regression · 2 issues",
@@ -29,7 +31,7 @@ SCENARIOS = {
         "question": "Can we catch both failures without running the other 20 tests?",
         "accent": "red",
     },
-    "c6242ca": {
+    "75853ea": {
         "id": "S2",
         "title": "Prefab serialized field rename",
         "kicker": "GUID link · Unity-specific",
@@ -37,7 +39,7 @@ SCENARIOS = {
         "question": "Does an asset-only change still reach the right C# type?",
         "accent": "amber",
     },
-    "5b6d900": {
+    "5d3ca4b": {
         "id": "S3",
         "title": "Behaviour-preserving refactor",
         "kicker": "No regression",
@@ -45,7 +47,7 @@ SCENARIOS = {
         "question": "Can it avoid false alarms when behaviour is unchanged?",
         "accent": "green",
     },
-    "48cd2cc": {
+    "a1c4dd9": {
         "id": "S4",
         "title": "Docs-only change",
         "kicker": "Zero selection",
@@ -53,7 +55,7 @@ SCENARIOS = {
         "question": "Can it stay silent when nothing can be affected?",
         "accent": "slate",
     },
-    "89b9cfd": {
+    "dfd5d73": {
         "id": "S5",
         "title": "asmdef change → safety fallback",
         "kicker": "All 27 tests",
@@ -61,7 +63,7 @@ SCENARIOS = {
         "question": "When in doubt, does it choose coverage over speed?",
         "accent": "violet",
     },
-    "8432247": {
+    "6767f60": {
         "id": "S6",
         "title": "New code with no tests",
         "kicker": "Test gap surfaced",

@@ -1,4 +1,4 @@
-name: Unity — full test suite (nightly / manual)
+name: Unity — full EditMode suite (nightly / manual)
 
 on:
   schedule:
@@ -9,37 +9,54 @@ permissions:
   contents: read
 
 jobs:
-  full-suite:
+  # Secrets cannot be read in a job-level `if`, so a tiny preflight job turns
+  # "are the Unity secrets configured?" into an output the next job can test.
+  preflight:
+    name: Check Unity secrets
     runs-on: ubuntu-latest
+    outputs:
+      enabled: ${{ steps.check.outputs.enabled }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
-      - name: Request Unity license
-        uses: game-ci/unity-request-activation-file@v2
-        id: activation
-        with:
-          unityVersion: 2022.3.22f1
-
-      - name: Activate Unity license
-        uses: game-ci/unity-activate@v2
+      - name: Check for UNITY_LICENSE, UNITY_EMAIL and UNITY_PASSWORD
+        id: check
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
+        run: |
+          if [ -n "$UNITY_LICENSE" ] && [ -n "$UNITY_EMAIL" ] && [ -n "$UNITY_PASSWORD" ]; then
+            echo "enabled=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "enabled=false" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Unity suite skipped::Add UNITY_LICENSE (.ulf), UNITY_EMAIL and UNITY_PASSWORD repository secrets to run the licensed Unity 2022.3.22f1 EditMode suite."
+          fi
+
+  full-suite:
+    name: Full EditMode suite on Unity 2022.3.22f1
+    needs: preflight
+    if: needs.preflight.outputs.enabled == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
         with:
-          unityVersion: 2022.3.22f1
+          fetch-depth: 0
 
       - name: Cache Unity Library
         uses: actions/cache@v4
         with:
           path: demo/unity-project/Library
-          key: unity-library-full-${{ runner.os }}-${{ hashFiles('demo/unity-project/Packages/packages-lock.json') }}
+          key: unity-library-full-${{ runner.os }}-${{ hashFiles('demo/unity-project/Packages/manifest.json', 'demo/unity-project/ProjectSettings/ProjectVersion.txt') }}
           restore-keys: unity-library-full-${{ runner.os }}-
 
+      # GameCI v4 activates the personal licence from the three env secrets and
+      # returns it afterwards; no request-activation-file step is needed.
       - name: Run all EditMode tests
         uses: game-ci/unity-test-runner@v4
         env:
           UNITY_LICENSE: ${{ secrets.UNITY_LICENSE }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         with:
           projectPath: demo/unity-project
           unityVersion: 2022.3.22f1

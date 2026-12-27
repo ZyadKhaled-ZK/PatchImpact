@@ -218,10 +218,19 @@ def rmtree_force(path: Path) -> None:
         shutil.rmtree(path, onexc=_on_error)
 
 
-def git(*args: str, cwd: Path = REPO) -> str:
+# Fixed commit dates make every scenario branch reproducible: the same head SHA
+# comes out on any machine and on every re-run, which is what lets
+# demo/site/build_data.py map runs-demo/ folders to S1..S6 by commit.
+COMMIT_EPOCH = "2026-01-01T00:00:00+00:00"
+
+
+def git(*args: str, cwd: Path = REPO, date: str | None = None) -> str:
+    env = None
+    if date is not None:
+        env = {**os.environ, "GIT_AUTHOR_DATE": date, "GIT_COMMITTER_DATE": date}
     proc = subprocess.run(
         ["git", *args], cwd=str(cwd), capture_output=True, text=True,
-        encoding="utf-8", errors="replace",
+        encoding="utf-8", errors="replace", env=env,
     )
     if proc.returncode != 0:
         raise RuntimeError(f"git {' '.join(args)} failed: {proc.stderr.strip()}")
@@ -243,8 +252,9 @@ def setup_repo(keep: bool) -> None:
     git("init", "-b", "main", cwd=REPO)
     git("config", "user.email", "demo@patchimpact.local")
     git("config", "user.name", "PatchImpact Demo")
+    git("config", "commit.gpgsign", "false")
     git("add", "-A")
-    git("commit", "-m", "base: demo project")
+    git("commit", "-m", "base: demo project", date=COMMIT_EPOCH)
     git("branch", "-M", "main")
 
 
@@ -387,7 +397,10 @@ def main(argv: list[str] | None = None) -> int:
         git("checkout", "-B", branch, "main")
         apply_edits(scenario)
         git("add", "-A")
-        git("commit", "-m", f"{scenario.id}: {scenario.title}")
+        # The minute encodes the scenario's position in SCENARIOS (S1 -> :01),
+        # so running a subset still produces the same head SHA per scenario.
+        commit_date = f"2026-01-01T00:{SCENARIOS.index(scenario) + 1:02d}:00+00:00"
+        git("commit", "-m", f"{scenario.id}: {scenario.title}", date=commit_date)
         git("checkout", "main")
 
         print(f"\n=== {scenario.id} — {scenario.title} ===")

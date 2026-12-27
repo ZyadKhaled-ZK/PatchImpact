@@ -29,7 +29,7 @@
   ];
   const human = (v) => AR.reduce((s, [re, to]) => s.replace(re, to), String(v == null ? '' : v));
   const etext = (v) => esc(human(v));
-  const accentVar = { red: '--red', amber: '--amber', green: '--green', slate: '--slate', violet: '--violet', cyan: '--cyan' };
+  const accentVar = { red: '--red', amber: '--amber', green: '--green', slate: '--slate', violet: '--rose', cyan: '--cyan' };
   const state = {
     i: 0, view: 'overview', highlight: true, flow: 0,
     planFilter: 'selected', planSearch: '', decisionFilter: 'all', node: null,
@@ -166,65 +166,157 @@
 
   /* ---------- impact graph ---------- */
   const GRAPH_COLORS = {
-    script: '#7aa2ff', prefab: '#ffc866', scene: '#b79bff', asmdef: '#ff7b87',
+    script: '#7aa2ff', prefab: '#ffc866', scene: '#f08fb0', asmdef: '#ff7b87',
     asset: '#5ed6d0', settings: '#8fa3bb', test: '#61d99a',
   };
   const groupOf = (n) => n.path && /Tests?\//.test(n.path) ? 'test' : (n.kind || 'script');
 
+  const GRAPH_H = 490;
+  const GRAPH_COLS = {
+    assets:   { x: 12,  w: 210, y0: 44,  step: 50 },
+    unity:    { x: 248, w: 222, y0: 44,  step: 50 },
+    gameplay: { x: 248, w: 222, y0: 236, step: 50 },
+    core:     { x: 500, w: 214, y0: 44,  step: 48 },
+    asmdef:   { x: 500, w: 214, y0: 302, step: 44 },
+    tests:    { x: 746, w: 250, y0: 44,  step: 64 },
+  };
+  const GRAPH_ORDER = {
+    assets: ['Player', 'Enemy', 'HUD', 'GameRoot'],
+    unity: ['PlayerHealthBehaviour', 'EnemyBehaviour', 'GameBootstrap'],
+    gameplay: ['CombatResolver', 'EnemyState', 'LootTable'],
+    core: ['DamageCalculator', 'Health', 'Inventory', 'Item', 'ScoreSystem'],
+    asmdef: ['PatchImpact.Core', 'PatchImpact.Gameplay', 'PatchImpact.Unity', 'PatchImpact.Tests'],
+    tests: ['DamageCalculatorTests', 'CombatResolverTests', 'HealthTests', 'InventoryTests',
+      'LootTableTests', 'EnemyAITests', 'ScoreSystemTests'],
+  };
+  const GRAPH_HEADERS = [
+    [12, 30, 'ASSETS \u00b7 PREFAB / SCENE'],
+    [248, 30, 'UNITY LAYER'],
+    [248, 222, 'GAMEPLAY'],
+    [500, 30, 'CORE SCRIPTS'],
+    [500, 288, 'ASSEMBLIES'],
+    [746, 30, 'TESTS \u00b7 EDITMODE'],
+  ];
+  /* Links inside one column (or one band) are routed through a gutter lane
+     on the left so they never strike through the nodes in between. */
+  const GRAPH_LANES = { assets: 236, unity: 236, gameplay: 236, core: 486, asmdef: 486 };
+
+  function edgeGeometry(a, b) {
+    const ay = a.y + a.h / 2, by = b.y + b.h / 2;
+    if (a.x === b.x) {
+      const lane = GRAPH_LANES[a.col];
+      const r = 5;
+      const sx = a.x, ex = b.x;
+      const dir = by > ay ? 1 : -1;
+      const d = [
+        `M${sx},${ay}`, `L${lane + r},${ay}`,
+        `Q${lane},${ay} ${lane},${ay + dir * r}`,
+        `L${lane},${by - dir * r}`,
+        `Q${lane},${by} ${lane + r},${by}`,
+        `L${ex},${by}`,
+      ].join(' ');
+      return { d, x1: sx, y1: ay, x2: ex, y2: by };
+    }
+    if (b.x > a.x) {
+      const x1 = a.x + a.w, x2 = b.x;
+      return { d: `M${x1},${ay} L${x2},${by}`, x1, y1: ay, x2, y2: by };
+    }
+    const x1 = a.x, x2 = b.x + b.w;
+    return { d: `M${x1},${ay} L${x2},${by}`, x1, y1: ay, x2, y2: by };
+  }
+
+  function graphColumnOf(n) {
+    if (n.kind === 'prefab' || n.kind === 'scene') return 'assets';
+    if (n.kind === 'asmdef') return 'asmdef';
+    if (/\/Tests\//.test(n.path || '')) return 'tests';
+    if (/\/Scripts\/Unity\//.test(n.path || '')) return 'unity';
+    if (/\/Scripts\/Gameplay\//.test(n.path || '')) return 'gameplay';
+    if (/\/Scripts\/Core\//.test(n.path || '')) return 'core';
+    return 'core';
+  }
+
   function layoutGraph() {
-    const groups = {};
-    D.graph.nodes.forEach((n) => {
-      const g = groupOf(n);
-      (groups[g] = groups[g] || []).push(n);
-    });
-    const xs = { settings: 60, asmdef: 60, prefab: 150, scene: 150, asset: 150, script: 520, test: 910 };
     const pos = {};
-    Object.entries(groups).forEach(([g, nodes]) => {
-      const x = xs[g] != null ? xs[g] : 300;
+    Object.entries(GRAPH_COLS).forEach(([col, spec]) => {
+      const nodes = D.graph.nodes.filter((n) => graphColumnOf(n) === col);
+      nodes.sort((a, b) => {
+        const ia = GRAPH_ORDER[col].indexOf(a.name);
+        const ib = GRAPH_ORDER[col].indexOf(b.name);
+        return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib);
+      });
       nodes.forEach((n, i) => {
-        pos[n.id] = { x, y: 52 + i * (g === 'test' ? 20.5 : 25), g, node: n };
+        pos[n.id] = { x: spec.x, y: spec.y0 + i * spec.step, w: spec.w, h: 32, g: groupOf(n), col, node: n };
       });
     });
     return pos;
   }
 
+  /* Parallel edges between the same two nodes are merged for drawing; the
+     strongest weight wins and the tooltip lists every raw relation. */
+  const GRAPH_LINKS = (() => {
+    const map = new Map();
+    D.graph.edges.forEach((e) => {
+      const key = `${e.src}\u0000${e.dst}`;
+      let link = map.get(key);
+      if (!link) { link = { src: e.src, dst: e.dst, weight: -1, relation: '', raws: [] }; map.set(key, link); }
+      link.raws.push(e);
+      if (e.weight > link.weight) { link.weight = e.weight; link.relation = e.relation; }
+    });
+    return [...map.values()];
+  })();
+
   function renderGraph() {
     const s = scenario();
     const impacted = new Set(s.impact.map((i) => i.node_id));
     const pos = layoutGraph();
-    const w = (g) => g === 'test' ? 215 : g === 'script' ? 270 : 205;
-    const edgeLines = D.graph.edges.map((e) => {
+    const heads = GRAPH_HEADERS.map(([x, y, label]) =>
+      `<text class="colhead" x="${x}" y="${y}">${esc(label)}</text>`).join('');
+
+    const edgeLines = GRAPH_LINKS.map((e) => {
       const a = pos[e.src], b = pos[e.dst];
       if (!a || !b) return '';
       const hot = state.highlight && impacted.has(e.src) && impacted.has(e.dst);
       const dim = state.highlight && !hot;
-      const x1 = a.x + w(a.g), y1 = a.y + 7, x2 = b.x, y2 = b.y + 7;
-      return `<line class="edge ${hot ? 'hot' : ''} ${dim ? 'dim' : ''}" x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}"><title>${esc(e.relation)} · ${esc(e.weight)}</title></line>`;
+      const weak = e.weight < 0.7;
+      let cls = 'edge';
+      if (hot) cls += weak ? ' hot weak' : ' hot strong';
+      else if (dim) cls += ' dim';
+      else cls += weak ? ' weak' : ' strong';
+      const g = edgeGeometry(a, b);
+      const marker = dim || weak ? '' : ` marker-end="url(#${hot ? 'arrowHot' : 'arrow'})"`;
+      const rels = [...new Set(e.raws.map((r) => `${r.relation} ${r.weight}`))].join(' \u00b7 ');
+      return `<path class="${cls}" d="${g.d}" data-from="${esc(a.node.name)}" data-to="${esc(b.node.name)}"${marker}><title>${esc(rels)}</title></path>`;
     }).join('');
 
     const nodes = D.graph.nodes.map((n) => {
       const p = pos[n.id];
+      if (!p) return '';
       const hit = state.highlight && impacted.has(n.id);
       const dim = state.highlight && !hit;
       const selected = state.node === n.id;
-      const name = n.name.length > 26 ? n.name.slice(0, 25) + '…' : n.name;
-      return `<g class="node ${dim ? 'dim' : ''} ${hit ? 'hit' : ''} ${selected ? 'selected' : ''}" data-id="${esc(n.id)}">
-        <rect x="${p.x}" y="${p.y}" width="${w(p.g)}" height="16" rx="5"
-          fill="${GRAPH_COLORS[p.g] || '#7aa2ff'}" fill-opacity="${hit || !state.highlight ? .24 : .09}"
-          stroke="${GRAPH_COLORS[p.g] || '#7aa2ff'}" stroke-opacity="${hit || !state.highlight ? .95 : .4}"/>
-        <text x="${p.x + 8}" y="${p.y + 12}">${esc(name)}</text>
-        <title>${esc(n.path)} · ${esc(n.kind)}</title>
+      const name = n.name.length > 30 ? n.name.slice(0, 29) + '\u2026' : n.name;
+      const color = GRAPH_COLORS[p.g] || GRAPH_COLORS.script;
+      return `<g class="node ${dim ? 'dim' : ''} ${hit ? 'hit' : ''} ${selected ? 'selected' : ''}" data-id="${esc(n.id)}" tabindex="0" role="button" aria-label="Inspect ${esc(n.name)}">
+        <rect class="body" x="${p.x}" y="${p.y}" width="${p.w}" height="${p.h}" rx="7"
+          fill="${color}" fill-opacity="${hit || !state.highlight ? .24 : .07}"
+          stroke="${color}" stroke-opacity="${hit || !state.highlight ? .95 : .4}"/>
+        <circle class="dot" cx="${p.x + 15}" cy="${p.y + p.h / 2}" r="3.6" fill="${color}"/>
+        <text x="${p.x + 27}" y="${p.y + p.h / 2 + 4.4}">${esc(name)}</text>
+        <title>${esc(n.path)} \u00b7 ${esc(n.kind)}</title>
       </g>`;
     }).join('');
 
+    $('graphSvg').setAttribute('viewBox', `0 0 1008 ${GRAPH_H}`);
     $('graphSvg').innerHTML =
-      `<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto">
-        <path d="M0,0 L10,5 L0,10 z" fill="#5c6c85"/></marker></defs>` +
-      `<g marker-end="url(#arrow)">${edgeLines}</g>${nodes}`;
-    $('graphCounts').textContent = `${D.graph.nodes.length} nodes · ${D.graph.edges.length} edges`;
-    $('graphLegend').innerHTML = Object.entries(GRAPH_COLORS).map(([k, v]) =>
-      `<span><i style="background:${v}"></i>${esc(k)}</span>`).join('') +
-      `<span><i style="background:#ffc866;box-shadow:0 0 0 2px #fff"></i>in impact closure</span>`;
+      `<defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#93a2b8"/></marker>
+        <marker id="arrowHot" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto"><path d="M0,0 L10,5 L0,10 z" fill="#ffc866"/></marker>
+      </defs>` +
+      heads + `<g>${edgeLines}</g>${nodes}`;
+    $('graphCounts').textContent = `${D.graph.nodes.length} nodes \u00b7 ${GRAPH_LINKS.length} links (${D.graph.edges.length} raw edges)`;
+    $('graphLegend').innerHTML = ['script', 'prefab', 'scene', 'asmdef', 'test']
+      .map((k) => `<span><i style="background:${GRAPH_COLORS[k]}"></i>${esc(k === 'test' ? 'test file' : k)}</span>`).join('') +
+      `<span><i style="background:#ffc866;outline:2px solid #fff;outline-offset:1px"></i>in impact closure</span>`;
 
     const node = D.graph.nodes.find((n) => n.id === state.node);
     if (!node) {
@@ -255,7 +347,7 @@
         <p class="muted">${rows.length} selected · ${pct(s.metrics.reduction_pct)} of the suite avoided</p>`;
       html += rows.length ? `<div class="plan-list">${rows.map((x) => `
         <div class="test-card" data-test="${esc(x.id)}">
-          <div class="row1"><span class="tid">${esc(x.id)}</span><span class="prio">${esc(pct(x.priority))}</span></div>
+          <div class="row1"><span class="tid">${esc(x.id)}</span><span class="prio">priority ${esc(Math.round(Number(x.priority || 0) * 100))}%</span></div>
           <div class="reason">${etext(x.reason)}</div>
           <div class="evidence">${(x.evidence || []).slice(0, 4).map((e) => `<span>${esc(e)}</span>`).join('')}</div>
           <div class="detail">Path: ${esc(x.path)}\nMode: ${esc(x.mode)}\nEvidence: ${esc((x.evidence || []).join(' | '))}</div>
@@ -360,18 +452,30 @@
     const b = e.target.closest('button[data-i]');
     if (b) selectScenario(Number(b.dataset.i));
   });
+  const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   $('scenarioGrid').addEventListener('click', (e) => {
     const c = e.target.closest('.scard[data-i]');
-    if (c) { selectScenario(Number(c.dataset.i)); setView('overview'); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    if (c) { selectScenario(Number(c.dataset.i)); setView('overview'); window.scrollTo({ top: 0, behavior: reduceMotion ? 'auto' : 'smooth' }); }
   });
   $('flowStages').addEventListener('click', (e) => {
     const s = e.target.closest('.stage[data-i]');
     if (s) { state.flow = Number(s.dataset.i); renderFlow(); }
   });
   $('graphHighlight').addEventListener('change', (e) => { state.highlight = e.target.checked; renderGraph(); });
+  function pickNode(id) {
+    state.node = id;
+    renderGraph();
+    const again = [...$('graphSvg').querySelectorAll('.node[data-id]')].find((el) => el.dataset.id === id);
+    if (again) again.focus({ preventScroll: true });
+  }
   $('graphSvg').addEventListener('click', (e) => {
     const n = e.target.closest('.node[data-id]');
-    if (n) { state.node = n.dataset.id; renderGraph(); }
+    if (n) pickNode(n.dataset.id);
+  });
+  $('graphSvg').addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    const n = e.target.closest('.node[data-id]');
+    if (n) { e.preventDefault(); pickNode(n.dataset.id); }
   });
   $('planFilters').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-filter]');
